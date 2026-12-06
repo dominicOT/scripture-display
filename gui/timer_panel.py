@@ -187,6 +187,12 @@ class TimerPanel:
             self.timer_window.exit_fullscreen()
             self.log("Timer fullscreen off")
             return
+        self.enter_fullscreen()
+
+    def enter_fullscreen(self):
+        """Fullscreen on the screen chosen in 'Timer screen' (no-op if already fullscreen)."""
+        if self.timer_window.is_fullscreen():
+            return
         monitor = self._selected_screen()
         self.timer_window.show()
         self.timer_window.enter_fullscreen(monitor)

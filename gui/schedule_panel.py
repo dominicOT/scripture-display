@@ -9,8 +9,12 @@ from gui.timer_window import format_time
 class SchedulePanel:
     """The Schedule tab: build, save and run service schedules on the timer window."""
 
-    def __init__(self, parent, timer_window, log, store=None):
+    def __init__(self, parent, timer_window, log, store=None,
+                 toggle_fullscreen=None, enter_fullscreen=None):
         self.timer_window = timer_window
+        # Supplied by the Timer tab so the 'Timer screen' choice is respected
+        self.toggle_fullscreen = toggle_fullscreen or timer_window.toggle_fullscreen
+        self.enter_fullscreen = enter_fullscreen or timer_window.enter_fullscreen
         self.log = log
         self.store = store or ScheduleStore()
         self.schedules, last = self.store.load()
@@ -123,6 +127,16 @@ class SchedulePanel:
                   font=('Arial', 10)).pack(side=tk.LEFT, padx=3, fill=tk.X, expand=True)
         tk.Button(buttons, text="Stop", command=self._stop, bg='red', fg='white',
                   font=('Arial', 10, 'bold')).pack(side=tk.LEFT, padx=3, fill=tk.X, expand=True)
+        screen_row = tk.Frame(run)
+        screen_row.pack(fill=tk.X, pady=(8, 0))
+        tk.Button(screen_row, text="Timer Fullscreen On/Off", command=self.toggle_fullscreen,
+                  font=('Arial', 10, 'bold'), bg='#303030', fg='white').pack(side=tk.LEFT, padx=3)
+        self.fullscreen_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(screen_row, text="Go fullscreen automatically when the schedule starts",
+                       variable=self.fullscreen_var).pack(side=tk.LEFT, padx=8)
+        self.fullscreen_var.trace_add("write", lambda *a: self._on_settings_changed())
+        tk.Label(screen_row, text="(screen: Timer tab > Timer screen)", fg='gray').pack(side=tk.LEFT)
+
         self.status_label = tk.Label(run, text="Not running", anchor=tk.W, justify=tk.LEFT,
                                      font=('Arial', 10, 'bold'))
         self.status_label.pack(fill=tk.X, pady=(8, 0))
@@ -154,6 +168,7 @@ class SchedulePanel:
         self._loading = True
         self.buffer_var.set(str(s.buffer_seconds))
         self.auto_var.set(s.auto_start)
+        self.fullscreen_var.set(s.fullscreen)
         self._loading = False
         self._refresh_pick_list()
         self._refresh_tree()
@@ -309,6 +324,7 @@ class SchedulePanel:
         except ValueError:
             pass
         self.schedule.auto_start = self.auto_var.get().strip()
+        self.schedule.fullscreen = bool(self.fullscreen_var.get())
 
     def _changed(self, select=None):
         self.dirty = True
@@ -412,6 +428,7 @@ class SchedulePanel:
     def _start(self):
         if self._ready_to_run():
             self.runner.start(self.schedule)
+            self._auto_fullscreen()
 
     def _arm(self):
         if not self._ready_to_run():
@@ -420,7 +437,8 @@ class SchedulePanel:
         if not start_at:
             self.log("Enter an auto-start time like 10:00 or 9:30am")
             return
-        self.runner.arm(self.schedule, start_at)
+        if self.runner.arm(self.schedule, start_at):
+            self._auto_fullscreen()
 
     def _stop(self):
         if self.runner.active and not messagebox.askyesno("Stop schedule", "Stop the running schedule?"):
@@ -436,7 +454,14 @@ class SchedulePanel:
             self.log("Another schedule is running; press Stop first")
             return
         self._apply_settings()
+        was_running = self.runner.active
         self.runner.start_from(self.schedule, index)
+        if not was_running:
+            self._auto_fullscreen()
+
+    def _auto_fullscreen(self):
+        if self.schedule.fullscreen and self.runner.active:
+            self.enter_fullscreen()
 
     def is_running(self):
         return self.runner.active

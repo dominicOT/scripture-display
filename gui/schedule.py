@@ -26,6 +26,7 @@ class ServiceSchedule:
     items: list = field(default_factory=list)
     buffer_seconds: int = DEFAULT_BUFFER_SECONDS
     auto_start: str = ""   # "HH:MM" (optional)
+    fullscreen: bool = True  # put the timer fullscreen when the schedule starts
 
     def offsets(self):
         """Seconds from the start of the service to the start of each item."""
@@ -50,6 +51,7 @@ class ServiceSchedule:
             items=[ScheduleItem(i["title"], int(i["seconds"])) for i in data.get("items", [])],
             buffer_seconds=int(data.get("buffer_seconds", DEFAULT_BUFFER_SECONDS)),
             auto_start=data.get("auto_start", ""),
+            fullscreen=bool(data.get("fullscreen", True)),
         )
 
 

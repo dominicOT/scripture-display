@@ -61,6 +61,8 @@ class ScriptureDisplayApp:
             self.control_panel.schedule_tab,
             self.timer_window,
             log=self.control_panel.log_status,
+            toggle_fullscreen=self.timer_panel.toggle_fullscreen,
+            enter_fullscreen=self.timer_panel.enter_fullscreen,
         )
         self.timer_panel.is_schedule_running = self.schedule_panel.is_running
 
