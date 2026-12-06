@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk, scrolledtext
+from gui.autocomplete_entry import AutocompleteEntry
 
 class ControlPanel:
     DEFAULT_SOURCE = "System default"
@@ -9,7 +10,7 @@ class ControlPanel:
         self.root.title("Scripture Display - Control Panel")
         # The app is DPI-aware, so scale the window with the screen's scaling (150% etc.)
         dpi_scale = max(1.0, self.root.winfo_fpixels('1i') / 96)
-        self.root.geometry(f"{int(760 * dpi_scale)}x{int(800 * dpi_scale)}")
+        self.root.geometry(f"{int(760 * dpi_scale)}x{int(860 * dpi_scale)}")
 
         self.is_listening = False
         self.on_start_callback = None
@@ -30,8 +31,16 @@ class ControlPanel:
     def _build_ui(self):
         main_frame = tk.Frame(self.root, padx=10, pady=10)
         main_frame.pack(fill=tk.BOTH, expand=True)
-        
-        control_frame = tk.LabelFrame(main_frame, text="Controls", padx=10, pady=10)
+
+        # Scripture and Timer controls live on separate tabs; the status log is shared
+        notebook = ttk.Notebook(main_frame)
+        notebook.pack(fill=tk.X, pady=(0, 10))
+        scripture_tab = tk.Frame(notebook, padx=5, pady=5)
+        self.timer_tab = tk.Frame(notebook)
+        notebook.add(scripture_tab, text="  Scripture  ")
+        notebook.add(self.timer_tab, text="  Timer  ")
+
+        control_frame = tk.LabelFrame(scripture_tab, text="Controls", padx=10, pady=10)
         control_frame.pack(fill=tk.X, pady=(0, 10))
         
         self.start_button = tk.Button(
@@ -57,7 +66,7 @@ class ControlPanel:
         )
         self.stop_button.pack(side=tk.LEFT, padx=5, fill=tk.X, expand=True)
         
-        settings_frame = tk.LabelFrame(main_frame, text="Settings", padx=10, pady=10)
+        settings_frame = tk.LabelFrame(scripture_tab, text="Settings", padx=10, pady=10)
         settings_frame.pack(fill=tk.X, pady=(0, 10))
         
         tk.Label(settings_frame, text="Translation:").grid(row=0, column=0, sticky=tk.W, pady=5)
@@ -133,9 +142,18 @@ class ControlPanel:
         self.screen_combo.grid(row=4, column=1, sticky=tk.W, pady=5, padx=5)
         self.screen_combo.bind("<<ComboboxSelected>>", self._on_screen_selected)
 
-        manual_frame = tk.LabelFrame(main_frame, text="Manual Verse Input", padx=10, pady=10)
+        manual_frame = tk.LabelFrame(scripture_tab, text="Manual Verse Input", padx=10, pady=10)
         manual_frame.pack(fill=tk.X, pady=(0, 10))
-        
+
+        quick_row = tk.Frame(manual_frame)
+        quick_row.pack(fill=tk.X, pady=(0, 8))
+        tk.Label(quick_row, text="Quick search:", font=('Arial', 10, 'bold')).pack(side=tk.LEFT, padx=(0, 5))
+        self.quick_entry = tk.Entry(quick_row, font=('Arial', 12), width=34)
+        self.quick_entry.pack(side=tk.LEFT, padx=5)
+        tk.Label(quick_row, text="e.g. 'jn 3 16', '1 cor 13:4-7'  (Enter = display)",
+                 fg='gray').pack(side=tk.LEFT, padx=5)
+        self.quick_search = None  # set up in set_autocomplete once the Bible is loaded
+
         input_row = tk.Frame(manual_frame)
         input_row.pack(fill=tk.X)
         
@@ -191,7 +209,7 @@ class ControlPanel:
             font=('Arial', 10)
         ).pack(side=tk.LEFT, padx=5)
         
-        test_frame = tk.LabelFrame(main_frame, text="Test Scripture Detection", padx=10, pady=10)
+        test_frame = tk.LabelFrame(scripture_tab, text="Test Scripture Detection", padx=10, pady=10)
         test_frame.pack(fill=tk.X, pady=(0, 10))
         
         tk.Label(test_frame, text="Enter text to test detection:").pack(anchor=tk.W)
@@ -215,7 +233,7 @@ class ControlPanel:
             status_frame,
             wrap=tk.WORD,
             font=('Courier', 9),
-            height=12
+            height=8
         )
         self.status_text.pack(fill=tk.BOTH, expand=True)
         self.status_text.config(state=tk.DISABLED)
@@ -226,6 +244,34 @@ class ControlPanel:
         self._sources = self.list_sources_callback() if self.list_sources_callback else {}
         self.source_combo['values'] = [self.DEFAULT_SOURCE] + list(self._sources)
     
+    def set_autocomplete(self, engine):
+        """Attach the reference autocomplete to the Quick search and Book boxes."""
+        self.quick_search = AutocompleteEntry(
+            self.quick_entry,
+            suggest=lambda text: engine.suggest(text, self.get_translation()),
+            on_choose=self._on_quick_choice,
+            on_enter_without_choice=lambda: self.log_status(
+                f"No matching reference for '{self.quick_entry.get().strip()}'"),
+        )
+        AutocompleteEntry(
+            self.book_entry,
+            suggest=engine.suggest_books,
+            on_choose=lambda s, via_enter: self.chapter_entry.focus_set(),
+            var=self.book_var,
+            min_width=220,
+        )
+
+    def _on_quick_choice(self, suggestion, via_enter):
+        if suggestion.verses is None or not via_enter:
+            return  # partial (book or chapter): the box now holds it and offers the next step
+        self.quick_search.close()
+        self.book_var.set(suggestion.book)
+        self.chapter_var.set(str(suggestion.chapter))
+        self.verse_var.set(suggestion.verses)
+        self._on_lookup()
+        # Select it so the next reference can simply be typed over
+        self.quick_entry.select_range(0, tk.END)
+
     def refresh_screens(self):
         monitors = self.list_screens_callback() if self.list_screens_callback else []
         self._screens = {m.label: m for m in monitors}

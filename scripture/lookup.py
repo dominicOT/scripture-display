@@ -95,6 +95,28 @@ class ScriptureLookup:
         
         return [row['translation'] for row in results]
     
+    def get_verse_counts(self) -> Dict[tuple, int]:
+        """{(book_name, chapter): number of verses} across all translations."""
+        conn = self._get_connection()
+        rows = conn.execute('''
+            SELECT b.name AS book_name, v.chapter, MAX(v.verse) AS verses
+            FROM verses v JOIN books b ON v.book_id = b.id
+            GROUP BY b.name, v.chapter
+        ''').fetchall()
+        conn.close()
+        return {(row['book_name'], row['chapter']): row['verses'] for row in rows}
+
+    def get_chapter(self, book: str, chapter: int, translation: str = "KJV") -> Dict[int, str]:
+        """{verse number: text} for one chapter."""
+        conn = self._get_connection()
+        rows = conn.execute('''
+            SELECT v.verse, v.text FROM verses v JOIN books b ON v.book_id = b.id
+            WHERE LOWER(b.name) = LOWER(?) AND v.chapter = ? AND v.translation = ?
+            ORDER BY v.verse
+        ''', (book, chapter, translation)).fetchall()
+        conn.close()
+        return {row['verse']: row['text'] for row in rows}
+
     def get_all_books(self) -> List[Dict]:
         conn = self._get_connection()
         cursor = conn.cursor()

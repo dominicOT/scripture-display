@@ -1,8 +1,8 @@
-import tkinter as tk
+﻿import tkinter as tk
 from tkinter import font
-from gui.monitors import list_monitors
+from gui.screen_window import ScreenWindowMixin
 
-class DisplayWindow:
+class DisplayWindow(ScreenWindowMixin):
     # Font sizes are designed for this window size and scaled from there
     BASE_WIDTH = 800
     BASE_HEIGHT = 600
@@ -16,21 +16,7 @@ class DisplayWindow:
         self.window.title("Scripture Display  (F11 / double-click: fullscreen, Esc: exit fullscreen)")
         self.window.configure(bg='black')
 
-        self._fullscreen = False
-        self._windowed_geometry = None
-        # Start at a size proportional to the screen rather than a fixed 800x600
-        screen_w = self.window.winfo_screenwidth()
-        screen_h = self.window.winfo_screenheight()
-        width = max(800, int(screen_w * 0.6))
-        height = max(600, int(screen_h * 0.6))
-        self.window.geometry(f"{width}x{height}")
-        self.window.minsize(400, 300)
-        # Closing the window must only hide it; destroying it breaks every later display
-        self.window.protocol("WM_DELETE_WINDOW", self.hide)
-
-        self.window.bind("<F11>", lambda e: self.toggle_fullscreen())
-        self.window.bind("<Double-Button-1>", lambda e: self.toggle_fullscreen())
-        self.window.bind("<Escape>", lambda e: self.exit_fullscreen())
+        self._init_screen_window()
 
         self.reference_font = font.Font(family='Arial', size=self.BASE_REFERENCE_SIZE, weight='bold')
         self.verse_font = font.Font(family='Arial', size=self.BASE_VERSE_SIZE)
@@ -74,9 +60,6 @@ class DisplayWindow:
         self.verse_text.config(state=tk.DISABLED)
 
         self.auto_clear_after_id = None
-        self._resize_after_id = None
-        self._last_size = None
-        self.window.bind("<Configure>", self._on_configure)
 
         # Track current scripture for auto-advance
         self.current_scripture = None  # (book, chapter, start_verse, end_verse)
@@ -185,18 +168,6 @@ class DisplayWindow:
 
     # --- Scaling -------------------------------------------------------------
 
-    def _on_configure(self, event):
-        if event.widget is not self.window:
-            return
-        size = (event.width, event.height)
-        if size == self._last_size:
-            return
-        self._last_size = size
-        # Resizing fires many events; rescale once it settles
-        if self._resize_after_id:
-            self.window.after_cancel(self._resize_after_id)
-        self._resize_after_id = self.window.after(100, self._apply_scaling)
-
     def _apply_scaling(self):
         self._resize_after_id = None
         width = max(self.window.winfo_width(), 1)
@@ -229,75 +200,5 @@ class DisplayWindow:
             result = result[0] if result else 0
         return (result or 0) > available
 
-    # --- Fullscreen --------------------------------------------------------
-    # Done by hand (borderless window sized to a monitor) because Tk's
-    # '-fullscreen' on Windows keeps jumping back to the main screen.
-
-    def is_fullscreen(self):
-        return self._fullscreen
-
-    def current_monitor(self):
-        """The monitor containing the centre of the display window."""
-        monitors = list_monitors(self.window)
-        if not monitors:
-            return None
-        self.window.update_idletasks()
-        cx = self.window.winfo_rootx() + self.window.winfo_width() // 2
-        cy = self.window.winfo_rooty() + self.window.winfo_height() // 2
-        for monitor in monitors:
-            if monitor.contains(cx, cy):
-                return monitor
-        return monitors[0]
-
-    def toggle_fullscreen(self, monitor=None):
-        if self._fullscreen:
-            self.exit_fullscreen()
-        else:
-            self.enter_fullscreen(monitor)
-
-    def enter_fullscreen(self, monitor=None):
-        monitor = monitor or self.current_monitor()
-        if monitor is None:
-            return
-        if not self._fullscreen:
-            self._windowed_geometry = self.window.geometry()
-        self._fullscreen = True
-        self.window.withdraw()
-        self.window.overrideredirect(True)
-        self.window.geometry(f"{monitor.width}x{monitor.height}+{monitor.x}+{monitor.y}")
-        self.window.deiconify()
-        self.window.lift()
-        self.window.focus_force()
-        self.window.after(50, self._apply_scaling)
-
-    def exit_fullscreen(self):
-        if not self._fullscreen:
-            return
-        self._fullscreen = False
-        self.window.withdraw()
-        self.window.overrideredirect(False)
-        if self._windowed_geometry:
-            self.window.geometry(self._windowed_geometry)
-        self.window.deiconify()
-        self.window.after(50, self._apply_scaling)
-
-    def move_to_monitor(self, monitor):
-        """Put the (windowed) display in the middle of the given monitor."""
-        if self._fullscreen:
-            self.enter_fullscreen(monitor)
-            return
-        self.window.update_idletasks()
-        width = min(self.window.winfo_width(), monitor.width)
-        height = min(self.window.winfo_height(), monitor.height)
-        x = monitor.x + (monitor.width - width) // 2
-        y = monitor.y + (monitor.height - height) // 2
-        self.window.geometry(f"{width}x{height}+{x}+{y}")
-
-    def show(self):
-        self.window.deiconify()
-
-    def hide(self):
-        self.window.withdraw()
-
-    def is_visible(self):
-        return self.window.state() != 'withdrawn'
+    def _on_screen_resized(self):
+        self._apply_scaling()
