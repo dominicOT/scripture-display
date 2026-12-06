@@ -92,10 +92,13 @@ class TimerWindow(ScreenWindowMixin):
 
         self.title_font = font.Font(family='Arial', size=-40, weight='bold')
         self.time_font = font.Font(family='Arial', size=-200, weight='bold')
+        self.next_font = font.Font(family='Arial', size=-30)
 
         self.title_label = tk.Label(self.window, text="", font=self.title_font, fg='white', bg='black')
         self.time_label = tk.Label(self.window, text=format_time(0), font=self.time_font,
                                    fg=self.NORMAL_COLOUR, bg='black')
+        # "Next: ..." line, used when a service schedule is running
+        self.next_label = tk.Label(self.window, text="", font=self.next_font, fg='#A0A0A0', bg='black')
         self.time_label.pack(expand=True)
 
         self._last_render = None
@@ -106,10 +109,19 @@ class TimerWindow(ScreenWindowMixin):
     def set_title(self, title):
         title = title.strip()
         self.title_label.config(text=title)
-        if title and not self.title_label.winfo_ismapped():
+        if title and not self.title_label.winfo_manager():
             self.title_label.pack(side=tk.TOP, before=self.time_label, pady=(20, 0))
-        elif not title and self.title_label.winfo_ismapped():
+        elif not title and self.title_label.winfo_manager():
             self.title_label.pack_forget()
+        self._on_screen_resized()
+
+    def set_next(self, text):
+        text = text.strip()
+        self.next_label.config(text=text)
+        if text and not self.next_label.winfo_manager():
+            self.next_label.pack(side=tk.BOTTOM, before=self.time_label, pady=(0, 20))
+        elif not text and self.next_label.winfo_manager():
+            self.next_label.pack_forget()
         self._on_screen_resized()
 
     def set_duration(self, seconds):
@@ -173,9 +185,11 @@ class TimerWindow(ScreenWindowMixin):
         width = max(self.window.winfo_width(), 1)
         height = max(self.window.winfo_height(), 1)
         has_title = bool(self.title_label.cget('text'))
+        has_next = bool(self.next_label.cget('text'))
         self.title_font.configure(size=-max(12, int(height * 0.09)))
+        self.next_font.configure(size=-max(10, int(height * 0.06)))
         # Make the digits as large as the window allows (bold digits ~0.62em wide)
         chars = max(len(self.time_label.cget('text')), 5)
-        usable_height = height * (0.6 if has_title else 0.75)
+        usable_height = height * (0.75 - (0.15 if has_title else 0) - (0.1 if has_next else 0))
         size = min(width * 0.92 / (chars * 0.62), usable_height)
         self.time_font.configure(size=-max(20, int(size)))

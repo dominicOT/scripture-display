@@ -5,6 +5,7 @@ from gui.display_window import DisplayWindow
 from gui.monitors import enable_dpi_awareness, list_monitors
 from gui.timer_window import TimerWindow
 from gui.timer_panel import TimerPanel
+from gui.schedule_panel import SchedulePanel
 from scripture.lookup import ScriptureLookup
 from scripture.autocomplete import ReferenceAutocomplete
 from scripture.detector import ScriptureDetector
@@ -55,6 +56,13 @@ class ScriptureDisplayApp:
             list_screens=lambda: list_monitors(self.root),
             log=self.control_panel.log_status,
         )
+        # Service schedule: runs timed items back to back on the same timer window
+        self.schedule_panel = SchedulePanel(
+            self.control_panel.schedule_tab,
+            self.timer_window,
+            log=self.control_panel.log_status,
+        )
+        self.timer_panel.is_schedule_running = self.schedule_panel.is_running
 
         self._load_translations()
         self.control_panel.set_autocomplete(ReferenceAutocomplete(self.lookup))

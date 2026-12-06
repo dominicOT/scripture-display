@@ -39,6 +39,8 @@ class ControlPanel:
         self.timer_tab = tk.Frame(notebook)
         notebook.add(scripture_tab, text="  Scripture  ")
         notebook.add(self.timer_tab, text="  Timer  ")
+        self.schedule_tab = tk.Frame(notebook)
+        notebook.add(self.schedule_tab, text="  Schedule  ")
 
         control_frame = tk.LabelFrame(scripture_tab, text="Controls", padx=10, pady=10)
         control_frame.pack(fill=tk.X, pady=(0, 10))

@@ -10,6 +10,7 @@ class TimerPanel:
         self.list_screens = list_screens
         self.log = log
         self._screens = {}
+        self.is_schedule_running = lambda: False  # set by the app
 
         frame = tk.Frame(parent, padx=10, pady=10)
         frame.pack(fill=tk.BOTH, expand=True)
@@ -122,6 +123,9 @@ class TimerPanel:
         if timer.paused:
             self.timer_window.start()
             self.log("Timer resumed")
+        elif self.is_schedule_running():
+            self.log("A schedule is running - control it from the Schedule tab")
+            return
         else:
             seconds = self._duration_seconds()
             if seconds <= 0:
@@ -140,6 +144,9 @@ class TimerPanel:
             self.log("Timer paused")
 
     def reset(self):
+        if self.is_schedule_running():
+            self.log("A schedule is running - stop it from the Schedule tab first")
+            return
         self.timer_window.set_duration(self._duration_seconds())
         self.log("Timer reset")
 
